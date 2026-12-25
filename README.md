@@ -1,2 +1,2 @@
-# cerebrium-
+# cerebrium
 Automated OS provisioning
