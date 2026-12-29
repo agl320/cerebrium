@@ -1,0 +1,9 @@
+# Disk images and installers: too large for Git
+*.iso
+*.img
+*.qcow2
+*.raw
+*.zst
+
+# Generated files
+build/
