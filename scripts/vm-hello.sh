@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# Boot a fresh Ubuntu VM with KVM, prove SSH works, then stop it.
+
+# Stop at the first error, unset variable or failed pipe
+set -euo pipefail
+
+# Work in build/, wherever the script is called from
+cd "$(dirname "$0")/.."
+mkdir -p build
+cd build
+
+image=ubuntu-24.04-server-cloudimg-amd64.img
+url=https://cloud-images.ubuntu.com/releases/noble/release
+key=$HOME/.ssh/vm_key
+port=2222
+
+# 1. Download the image once, and check it every time
+if [ ! -f "$image" ]; then
+  curl -fLO "$url/$image"
+  curl -fLO "$url/SHA256SUMS"
+fi
+sha256sum -c --ignore-missing SHA256SUMS
+
+# 2. Create the test key if it's missing
+if [ ! -f "$key" ]; then
+  mkdir -p "$HOME/.ssh"
+  ssh-keygen -q -t ed25519 -N "" -f "$key"
+fi
+
+# 3. Start from a clean disk
+rm -f vm.qcow2 console.log
+qemu-img create -q -f qcow2 -b "$image" -F qcow2 vm.qcow2 10G
+
+# 4. Write the first-boot settings
+cat > user-data <<EOF
+#cloud-config
+hostname: vm-hello
+users:
+  - name: lab
+    shell: /bin/bash
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    ssh_authorized_keys:
+      - $(cat "$key.pub")
+EOF
+echo "instance-id: vm-hello" > meta-data
+cloud-localds seed.img user-data meta-data
+
+# 5. Start the VM, and stop it whenever this script ends
+qemu-system-x86_64 \
+  -enable-kvm -cpu host -smp 2 -m 2048 \
+  -drive file=vm.qcow2,if=virtio \
+  -drive file=seed.img,format=raw,if=virtio \
+  -nic user,model=virtio-net-pci,hostfwd=tcp:127.0.0.1:$port-:22 \
+  -display none -serial file:console.log \
+  -daemonize -pidfile vm.pid
+trap 'kill "$(cat vm.pid)"' EXIT
+
+# 6. Try SSH every 2 seconds, up to 60 times
+# Every VM has a new host key, so don't check or remember it
+vm_ssh() {
+  ssh -i "$key" -p "$port" -o BatchMode=yes -o ConnectTimeout=3 \
+    -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+    -o LogLevel=ERROR lab@127.0.0.1 "$@"
+}
+for try in $(seq 60); do
+  if vm_ssh true 2>/dev/null; then
+    echo "SSH works after about $SECONDS seconds"
+    vm_ssh 'hostname; systemd-detect-virt; uname -r'
+    exit 0
+  fi
+  sleep 2
+done
+
+echo "SSH never came up. Last console lines:"
+tail -n 20 console.log
+exit 1
