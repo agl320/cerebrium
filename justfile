@@ -7,3 +7,8 @@ check:
 # Boot a test VM (needs check to pass first)
 vm-hello: check
     ./scripts/vm-hello.sh
+
+# Shut the VM down properly, then wait until it's off
+vm-stop:
+    ssh -F tests/ssh_config vm sudo poweroff || true
+    timeout 60 sh -c 'while [ -f build/vm.pid ]; do sleep 1; done'

@@ -1,0 +1,8 @@
+Host vm
+  HostName 127.0.0.1
+  Port 2222
+  User lab
+  IdentityFile ~/.ssh/vm_key
+  StrictHostKeyChecking no
+  UserKnownHostsFile /dev/null
+  LogLevel ERROR
