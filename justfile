@@ -12,3 +12,7 @@ vm-hello: check
 vm-stop:
     ssh -F tests/ssh_config vm sudo poweroff || true
     timeout 60 sh -c 'while [ -f build/vm.pid ]; do sleep 1; done'
+
+# Run the image tests against the running VM
+test:
+    .venv/bin/pytest -v tests --hosts=ssh://vm --ssh-config=tests/ssh_config
