@@ -10,7 +10,9 @@ def test_os_is_ubuntu_2404(host):
 
 
 # Rule 2 (UEFI) comes when the test VM boots with UEFI
-
+def test_boots_with_uefi(host):
+    # Linux creates this folder only when it was started by UEFI
+    assert host.file("/sys/firmware/efi").is_directory
 
 # Rule 3
 def test_cloud_init_finished(host):
