@@ -28,7 +28,7 @@ if [ ! -f "$key" ]; then
 fi
 
 # 3. Start from a clean disk
-rm -f vm.qcow2 console.log
+rm -f vm.qcow2 console.log journal.log results.xml results.json
 cp /usr/share/OVMF/OVMF_VARS_4M.fd uefi-vars.fd
 qemu-img create -q -f qcow2 -b "$image" -F qcow2 vm.qcow2 10G
 
@@ -43,10 +43,18 @@ users:
     ssh_authorized_keys:
       - $(cat "$key.pub")
 EOF
+# BREAK=1 adds a service that fails, to prove the tests catch it
+if [ "${BREAK:-0}" = 1 ]; then
+  cat >> user-data <<'EOF'
+runcmd:
+  - systemd-run --unit=broken sh -c 'echo "broken on purpose"; exit 1'
+EOF
+fi
 echo "instance-id: vm-hello" > meta-data
 cloud-localds seed.img user-data meta-data
 
 # 5. Start the VM, and stop it whenever this script ends
+SECONDS=0
 qemu-system-x86_64 \
   -enable-kvm -cpu host -smp 2 -m 2048 \
   -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
@@ -67,9 +75,18 @@ vm_ssh() {
 }
 for try in $(seq 60); do
   if vm_ssh true 2>/dev/null; then
-    echo "SSH works after about $SECONDS seconds"
-    ../.venv/bin/pytest -v ../tests --hosts=ssh://vm --ssh-config=../tests/ssh_config
-    exit 0
+    boot_seconds=$SECONDS
+    echo "SSH works after about $boot_seconds seconds"
+
+    # Run the tests, but remember a failure instead of stopping here
+    status=0
+    ../.venv/bin/pytest -v ../tests --hosts=ssh://vm --ssh-config=../tests/ssh_config \
+      --junitxml=results.xml || status=$?
+
+    # Save the evidence, then pass on the tests' result
+    vm_ssh 'sudo journalctl -b --no-pager' > journal.log
+    python3 ../scripts/write_results.py "$(sha256sum "$image" | cut -d' ' -f1)" "$boot_seconds"
+    exit "$status"
   fi
   sleep 2
 done
