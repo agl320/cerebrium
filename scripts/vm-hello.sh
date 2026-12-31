@@ -29,6 +29,7 @@ fi
 
 # 3. Start from a clean disk
 rm -f vm.qcow2 console.log
+cp /usr/share/OVMF/OVMF_VARS_4M.fd uefi-vars.fd
 qemu-img create -q -f qcow2 -b "$image" -F qcow2 vm.qcow2 10G
 
 # 4. Write the first-boot settings
@@ -48,6 +49,8 @@ cloud-localds seed.img user-data meta-data
 # 5. Start the VM, and stop it whenever this script ends
 qemu-system-x86_64 \
   -enable-kvm -cpu host -smp 2 -m 2048 \
+  -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
+  -drive if=pflash,format=raw,file=uefi-vars.fd \
   -drive file=vm.qcow2,if=virtio \
   -drive file=seed.img,format=raw,if=virtio \
   -nic user,model=virtio-net-pci,hostfwd=tcp:127.0.0.1:$port-:22 \
@@ -65,7 +68,7 @@ vm_ssh() {
 for try in $(seq 60); do
   if vm_ssh true 2>/dev/null; then
     echo "SSH works after about $SECONDS seconds"
-    vm_ssh 'hostname; systemd-detect-virt; uname -r'
+    ../.venv/bin/pytest -v ../tests --hosts=ssh://vm --ssh-config=../tests/ssh_config
     exit 0
   fi
   sleep 2
