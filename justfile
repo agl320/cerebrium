@@ -15,7 +15,7 @@ vm-stop:
 
 # Build my image, replacing the last one
 build:
-    packer build -force image.pkr.hcl
+    packer build -force -var "commit=$(git describe --always --dirty)" image.pkr.hcl
 
 # Run the image tests against the running VM
 test:

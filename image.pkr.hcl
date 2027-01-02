@@ -8,6 +8,11 @@ packer {
   }
 }
 
+# The Git commit this image is built from, passed in by the justfile
+variable "commit" {
+  type = string
+}
+
 # Temporary VM that is span up to build in
 #   which is then saved as a new image
 source "qemu" "ubuntu" {
@@ -75,6 +80,19 @@ build {
     direction   = "download"
     source      = "/etc/ssh/ssh_host_ed25519_key.pub"
     destination = "build/image/build-host-key.pub"
+  }
+
+  # Record what went into the image: the commit and every package's version
+  provisioner "shell" {
+    inline = [
+      "echo '${var.commit}' | sudo tee /etc/image-commit",
+      "dpkg-query --show | sudo tee /etc/image-packages > /dev/null",
+    ]
+  }
+  provisioner "file" {
+    direction   = "download"
+    sources     = ["/etc/image-commit", "/etc/image-packages"]
+    destination = "build/image/"
   }
 
   # Remove what must be different on every machine

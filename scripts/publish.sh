@@ -35,6 +35,8 @@ mv publish/image.raw.zst "publish/$name.raw.zst"
 
 # Save the test results next to it
 cp results.json "publish/$name.json"
+cp image/image-commit "publish/$name.commit"
+cp image/image-packages "publish/$name.packages"
 
 # Copy both to the boot VM
 rsync -e "ssh -i ~/.ssh/vm_key" --chmod=F644 --progress publish/* "$server:$folder/"
