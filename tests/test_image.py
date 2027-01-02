@@ -49,9 +49,6 @@ def test_only_ssh_is_reachable(host):
 
 
 # Rule 7
-# Ubuntu's image has updates on; our own image will turn them off.
-# strict: once this passes, pytest fails to remind us to delete this mark
-@pytest.mark.xfail(reason="Ubuntu's image has automatic updates on", strict=True)
 def test_automatic_updates_are_off(host):
     config = host.check_output("apt-config dump")
     assert 'APT::Periodic::Unattended-Upgrade "1"' not in config

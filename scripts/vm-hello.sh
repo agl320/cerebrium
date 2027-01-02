@@ -9,14 +9,15 @@ cd "$(dirname "$0")/.."
 mkdir -p build
 cd build
 
-image=ubuntu-24.04-server-cloudimg-amd64.img
+base=ubuntu-24.04-server-cloudimg-amd64.img
+image=${IMAGE:-image/cerebrium.qcow2}
 url=https://cloud-images.ubuntu.com/releases/noble/release
 key=$HOME/.ssh/vm_key
 port=2222
 
 # 1. Download the image once, and check it every time
-if [ ! -f "$image" ]; then
-  curl -fLO "$url/$image"
+if [ ! -f "$base" ]; then
+  curl -fLO "$url/$base"
   curl -fLO "$url/SHA256SUMS"
 fi
 sha256sum -c --ignore-missing SHA256SUMS

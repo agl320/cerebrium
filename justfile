@@ -13,6 +13,10 @@ vm-stop:
     ssh -F tests/ssh_config vm sudo poweroff || true
     timeout 60 sh -c 'while [ -f build/vm.pid ]; do sleep 1; done'
 
+# Build my image, replacing the last one
+build:
+    packer build -force image.pkr.hcl
+
 # Run the image tests against the running VM
 test:
     .venv/bin/pytest -v tests --hosts=ssh://vm --ssh-config=tests/ssh_config
