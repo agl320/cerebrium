@@ -20,3 +20,10 @@ build:
 # Run the image tests against the running VM
 test:
     .venv/bin/pytest -v tests --hosts=ssh://vm --ssh-config=tests/ssh_config
+
+# Put the tested image on the boot VM
+publish:
+    ./scripts/publish.sh
+
+# Build, test and publish, stopping if any step fails
+release: build vm-hello publish
