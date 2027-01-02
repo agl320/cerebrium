@@ -33,7 +33,7 @@ source "qemu" "ubuntu" {
     "user-data" = <<-EOT
       #cloud-config
       users:
-        - name: lab
+        - name: packer
           shell: /bin/bash
           sudo: ALL=(ALL) NOPASSWD:ALL
           ssh_authorized_keys:
@@ -42,9 +42,9 @@ source "qemu" "ubuntu" {
   }
 
   # How Packer logs in, and how it shuts the VM down
-  ssh_username         = "lab"
+  ssh_username         = "packer"
   ssh_private_key_file = pathexpand("~/.ssh/vm_key")
-  shutdown_command     = "sudo poweroff"
+  shutdown_command     = "sudo sh -c 'rm -f /etc/sudoers.d/90-cloud-init-users; userdel -rf packer; poweroff'"
 
   # Where the finished image goes
   output_directory = "build/image"
@@ -63,6 +63,26 @@ build {
       # Turn off automatic updates
       "echo 'APT::Periodic::Update-Package-Lists \"0\";' | sudo tee /etc/apt/apt.conf.d/20auto-upgrades",
       "echo 'APT::Periodic::Unattended-Upgrade \"0\";' | sudo tee -a /etc/apt/apt.conf.d/20auto-upgrades",
+    ]
+  }
+  # Keep the build VM's identity, so a test can check that it's gone
+  provisioner "file" {
+    direction   = "download"
+    source      = "/etc/machine-id"
+    destination = "build/image/build-machine-id"
+  }
+  provisioner "file" {
+    direction   = "download"
+    source      = "/etc/ssh/ssh_host_ed25519_key.pub"
+    destination = "build/image/build-host-key.pub"
+  }
+
+  # Remove what must be different on every machine
+  provisioner "shell" {
+    inline = [
+      # Forget this first boot, so cloud-init runs again on the next machine
+      "sudo cloud-init clean --logs --machine-id",
+      "sudo rm -f /etc/ssh/ssh_host_*",
     ]
   }
 }

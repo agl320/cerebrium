@@ -1,5 +1,8 @@
 """One test per line in SPEC.md."""
+from pathlib import Path
 
+# The build VM's machine ID and SSH host key, saved by Packer
+BUILD = Path(__file__).parent.parent / "build/image"
 import pytest
 
 
@@ -52,3 +55,19 @@ def test_only_ssh_is_reachable(host):
 def test_automatic_updates_are_off(host):
     config = host.check_output("apt-config dump")
     assert 'APT::Periodic::Unattended-Upgrade "1"' not in config
+# Rule 8
+def test_has_its_own_machine_id(host):
+    machine_id = host.file("/etc/machine-id").content_string.strip()
+    assert len(machine_id) == 32
+    assert machine_id != (BUILD / "build-machine-id").read_text().strip()
+
+
+# Rule 9
+def test_has_its_own_ssh_host_key(host):
+    key = host.file("/etc/ssh/ssh_host_ed25519_key.pub").content_string.split()[1]
+    assert key != (BUILD / "build-host-key.pub").read_text().split()[1]
+
+
+# Rule 10
+def test_build_user_is_gone(host):
+    assert not host.user("packer").exists
